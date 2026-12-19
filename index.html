@@ -13197,13 +13197,18 @@ const Studio=(()=>{
     submit.disabled=true;submit.hidden=false;retry.hidden=true;
     hint.dataset.state='busy';hint.textContent='正在檢查工場連線和額度…';
     try{
-     const response=await api('check');
+     const response=await api('check',null,9000);
      if(!valid())return;
      if(response?.ready!==true)throw issue(response?.code||'unknown');
      hint.dataset.state='ready';hint.textContent='工場已連線。寄出心願後才會開始製作。';
      sync()
     }catch(e){
      if(!valid())return;
+     if(['timeout','network','upstream','config'].includes(e.code)){
+      info.close();config.mesh=false;GiftAccess.offer(s);
+      toast(pick('工場暫時離線，麻糬會照心願挑禮物。','工場暫時離線，麻糬會幫你揀禮物。','The workshop is offline. Mochi will choose your gift.'));
+      return
+     }
      if(['used','full'].includes(e.code))refresh();
      const [title,note]=explanation(e.code);
      hint.dataset.state='error';hint.textContent=title+'。'+note;
@@ -13306,7 +13311,7 @@ const Studio=(()=>{
   }
   if(s.aiGift&&config.mesh){
    if(s.modelId){job.pending=poll(job,s.modelId);return}
-   const ref=s.modelId=makeId();
+   job.newOrder=true;const ref=s.modelId=makeId();
    rememberMode(s,true);
    job.pending=poll(job,ref,true).then(()=>{
     if(['auth','blocked','input','credit','config','full','used','rate'].includes(job.code)){
@@ -13379,6 +13384,13 @@ const Studio=(()=>{
   try{
    if(j?.pending)await j.pending;
    if(!valid()||!box.isConnected)return;
+   if(j?.newOrder&&['network','timeout','upstream','storage','config','full','credit','rate','asset'].includes(j.code)){
+     const delayed=['network','timeout','upstream','storage','asset'].includes(j.code);
+     clearChoice(s);V8resolve(s);present();
+     toast(delayed?Locale6.pick('麻糬先送你一份禮物，稍後可在收藏冊查詢 3D 進度。','麻糬送份禮物畀你先，遲啲可去收藏冊睇 3D 進度。','Mochi chose a gift for now. Check the collection for 3D updates.'):
+      Locale6.pick('工場暫時無法接單，麻糬替你挑了禮物。','工場暫時接唔到單，麻糬幫你揀咗禮物。','The workshop is unavailable. Mochi chose your gift.'));
+     return
+   }
    if(j?.code)throw issue(j.code);
    const bytes=storedModel?.key===id?storedModel.data:await storage(id).catch(()=>null);
    if(!bytes){
