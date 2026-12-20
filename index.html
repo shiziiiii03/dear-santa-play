@@ -3325,7 +3325,11 @@ const Book10=(()=>{
  function dispose(release=false){
   if(story?.hold)Voice.hold?.(false);
   if(release||story)Stage12.dispose();
-  story?.reel.remove();story=null
+  story?.reel.remove();
+  for(const shot of story?.shots||[]){
+   if(shot.print)shot.print.canvas.width=shot.print.canvas.height=1
+  }
+  story=null
  }
  function prepare(d){
   dispose();load();
@@ -3480,20 +3484,27 @@ const Book10=(()=>{
   const [dx,dy,blink]=gaze13(t,end);
   for(const d of eyes11)eye11(c,d,dx,dy,blink)
  }
- // Compose the fallback as a single drawing, even on the very first paint.
- function printed12(page,t,end){
+ // Keep facial details and the original artwork on the same pixel grid.
+ function paperSurface(page){
   if(!page.img.complete||!page.img.naturalWidth)return;
   if(!page.print){
    const cv=document.createElement('canvas');cv.className='cinema12';cv.width=1672;cv.height=941;
    const c=cv.getContext('2d');
    if(!c)return;
    c.drawImage(page.img,0,0,1672,941);
-   page.print=c;page.slide.append(cv)
+   page.print=c;page.slide.append(cv);
+   cv.addEventListener('contextlost',()=>{
+    if(page.print===c){cv.remove();page.print=null;page.lastSize=page.lastT=undefined}
+   })
   }
   const c=page.print;
   if(page.lastSize!==page.img.style.cssText){
    page.lastSize=page.img.style.cssText;c.canvas.style.cssText=page.lastSize
   }
+  return c
+ }
+ function printed12(page,t,end){
+  const c=paperSurface(page);if(!c)return;
   if(page.lastT!==undefined&&Math.abs(t-page.lastT)<.032)return;
   page.lastT=t;
   c.drawImage(page.img,1025,312,279,124,1025,312,279,124);
@@ -3826,12 +3837,12 @@ const Book10=(()=>{
   {x:838,y:511,s:-1,
    upper:[-35,28, -39,-11,-20,-37, 7,-38, 32,-39,45,-22, 41,6],
    lower:[-35,28, -34,36,-14,35, 3,34, 27,33,39,24, 41,6],
-   shut: [-36,19, -26,4,-12,-9, 5,-8, 22,-8,36,0, 44,13],
+   shut: [-35,28, -26,7,-12,-8, 5,-8, 21,-8,35,-4, 41,6],
    edge:'M-39 32 C-41 18 -45 -15 -24 -37 Q-8 -54 7 -52 L21 -54 Q38 -61 52 -54 Q74 -44 76 -14 Q76 -4 55 4 Q47 33 18 38 Q-15 43 -39 32Z'},
   {x:1034,y:434,s:1,
    upper:[-48,32, -57,-9,-32,-39, 1,-38, 35,-38,54,-22, 48,5],
    lower:[-48,32, -41,37,-17,39, 1,36, 31,34,47,24, 48,5],
-   shut: [-48,20, -34,1,-18,-9, 1,-9, 25,-9,39,-1, 50,13],
+   shut: [-48,32, -34,6,-18,-9, 1,-9, 23,-9,39,-5, 48,5],
    edge:'M-53 36 C-63 10 -55 -30 -23 -44 Q-4 -56 16 -51 L29 -62 L53 -55 Q78 -44 80 -12 Q77 -1 59 7 Q52 36 14 39 Q-25 45 -53 36Z'}
  ];
  function velvet16(d){
@@ -3959,6 +3970,19 @@ const Book10=(()=>{
   c.restore()
  }
 
+ // A phone's toolbars can change the height of #world independently of
+ // the positioned picture. Compose the entire face before CSS scales it.
+ const turnArt={x:0,y:0,iw:1672,ih:941};
+ function turnFace19(page,tail,rt,sparkle){
+  const g=paperSurface(page);if(!g)return;
+  // Restore the unmodified pixels even if a dropped frame skips the
+  // last instant of the blink. The rest of the spread stays untouched.
+  g.drawImage(page.img,660,290,530,450,660,290,530,450);
+  const blink=blink16(g,page.img,0,0,1672,941,tail-6.10);
+  air15(g,turnArt,tail-5.36,1);
+  frost(g,turnArt,1042,424,(1-from(blink,0,.20))*sparkle,rt)
+ }
+
  function cadence11(){
   const q=story;
   if(!q || info.open || scene!=='depart'||q.toggle.disabled)return;
@@ -4079,9 +4103,7 @@ const Book10=(()=>{
   c.restore();
   if(turn>=.5&&sky<1){
    const a=(1-glow)*(1-sky);
-   const blink=blink16(c,glance.img,glance.x,glance.y,glance.iw,glance.ih,tail-6.10);
-   air15(c,glance,tail-5.36,a);
-   frost(c,glance,1042,424,a*(1-from(blink,0,.20))*glimmer(rt*3.2),rt);
+   turnFace19(glance,tail,rt,glimmer(rt*3.2));
    frost(c,glance,905,729,a*glimmer(rt*4.65),rt);
    light(c,glance.x+glance.iw*.064,glance.y+glance.ih*.827,glance.ih*.23,a*(.2+.046*sin(4.3*rt)));
   }
